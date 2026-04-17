@@ -1,0 +1,31 @@
+# docker-compose.yml
+version: '3.7'
+
+services:
+
+  app:
+    build: ./app
+    ports:
+      - "5000:5000"
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=172.18.0.2
+      - REDIS_PORT=6379
+    command: gunicorn -b 0.0.0.0:5000 app:app
+
+  worker:
+    build:
+      context: ./worker
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=172.18.0.2
+      - REDIS_PORT=6379
+    command: celery -A tasks worker --loglevel=info --pool=solo
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes

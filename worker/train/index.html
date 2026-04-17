@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoRA 控制台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f8fafc; color: #1e293b;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px;
+    }
+    .card {
+      background: #fff; padding: 32px; border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08); width: 100%; max-width: 600px;
+    }
+    h1 { text-align: center; margin-bottom: 24px; font-size: 20px; }
+    .input-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: #64748b; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 14px; font-family: ui-monospace, monospace;
+    }
+    input:focus { outline: none; border-color: #4f46e5; }
+    
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+    button {
+      padding: 12px; border: none; border-radius: 8px;
+      font-weight: 500; font-size: 14px; cursor: pointer; transition: background 0.2s;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-train { background: #4f46e5; color: #fff; }
+    .btn-train:hover:not(:disabled) { background: #4338ca; }
+    .btn-eval { background: #059669; color: #fff; }
+    .btn-eval:hover:not(:disabled) { background: #047857; }
+    
+    /* 仅保留链接提示区域 */
+    .link-area {
+      margin-top: 24px; padding: 14px; background: #f0fdf4;
+      border: 1px solid #86efac; border-radius: 8px;
+      font-size: 13px; color: #166534; text-align: center;
+      display: none;
+    }
+    .link-area.show { display: block; }
+    .link-area a {
+      display: block; margin-top: 8px; color: #4f46e5;
+      font-family: ui-monospace, monospace; font-weight: 500;
+      word-break: break-all; text-decoration: none;
+    }
+    .link-area a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚡ LoRA 控制台</h1>
+    
+    <div class="input-group">
+      <label>📁 数据集路径</label>
+      <input type="text" id="dataset_dir" value="./my_dataset">
+    </div>
+    <div class="input-group">
+      <label>📤 输出路径</label>
+      <input type="text" id="output_dir" value="./lora_out">
+    </div>
+    
+    <div class="btn-row">
+      <button class="btn-train" onclick="submit('train')">🚀 训练</button>
+      <button class="btn-eval" onclick="submit('eval')">🔍 评估</button>
+    </div>
+    
+    <!-- 仅显示状态访问链接 -->
+    <div class="link-area" id="link-area">
+      ✅ 任务已提交！点击访问任务状态：
+      <a id="status-link" href="#" target="_blank"></a>
+    </div>
+  </div>
+
+  <script>
+    const API = ""; // 相对路径，自动匹配当前域名
+    
+    function submit(type) {
+      const dataset_dir = document.getElementById("dataset_dir").value.trim();
+      const output_dir = document.getElementById("output_dir").value.trim();
+      
+      if (!dataset_dir || !output_dir) {
+        alert("⚠️ 请填写完整路径");
+        return;
+      }
+      
+      // 提交时临时禁用按钮
+      document.querySelectorAll("button").forEach(b => b.disabled = true);
+      
+      fetch(`${API}/${type}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataset_dir, output_dir })
+      })
+      .then(res => {
+        if (!res.ok) return res.json().then(d => { throw new Error(d.error || d.detail || "提交失败"); });
+        return res.json();
+      })
+      .then(data => {
+        // 仅显示直接访问链接，不轮询、不展示内部状态
+        const taskUrl = `${window.location.origin}/tasks/${data.task_id}`;
+        const linkEl = document.getElementById("status-link");
+        linkEl.href = taskUrl;
+        linkEl.textContent = taskUrl;
+        document.getElementById("link-area").classList.add("show");
+      })
+      .catch(e => alert(`❌ ${e.message}`))
+      .finally(() => {
+        // 1秒后恢复按钮点击
+        setTimeout(() => document.querySelectorAll("button").forEach(b => b.disabled = false), 1000);
+      });
+    }
+  </script>
+</body>
+</html>
